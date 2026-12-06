@@ -207,21 +207,35 @@ var NTFY=window.NTFY_BASE||'https://ntfy.sh';
     document.body.appendChild(box);document.title='Controle · Smart Drainage';
     document.getElementById('nav').style.display='none';document.getElementById('mnav').style.display='none';
     var cs=document.getElementById('cs'),cn=document.getElementById('cn'),recebeu=false;
+    var pcP=null,chP=null,tOf=0,ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+    function viaCanal(){return !!chP&&chP.readyState==='open'}
+    window._canal=viaCanal;
     function envia(x){try{if(navigator.vibrate)navigator.vibrate(25)}catch(e){}
+      if(viaCanal()){try{chP.send(x);return Promise.resolve()}catch(e){}}
       return fetch(NTFY+'/'+t,{method:'POST',body:x}).then(function(r){
         if(r.status===429){cs.textContent='Limite do serviço de conexão atingido (erro 429). Espere alguns minutos.'}
         else if(!r.ok){cs.textContent='Erro '+r.status+' ao enviar'}
         else if(recebeu){cs.textContent='Conectado'}
       }).catch(function(){cs.textContent='Sem internet no celular'})}
+    function aoOferta(o){
+      if(viaCanal()||Date.now()-tOf<9000)return;tOf=Date.now();
+      try{if(pcP)pcP.close()}catch(e){}
+      try{var pc=pcP=new RTCPeerConnection(ICE);
+        pc.ondatachannel=function(e){chP=e.channel;chP.onopen=function(){cs.textContent='Conexão direta ✓'};chP.onmessage=function(ev){try{aplica(JSON.parse(ev.data))}catch(x){}}};
+        pc.setRemoteDescription({type:'offer',sdp:o.sdp}).then(function(){return pc.createAnswer()}).then(function(a){return pc.setLocalDescription(a)}).then(function(){
+          var feito=false;function manda(){if(feito)return;feito=true;fetch(NTFY+'/'+t,{method:'POST',body:JSON.stringify({k:'answer',sdp:pc.localDescription.sdp})}).catch(function(){})}
+          pc.onicegatheringstatechange=function(){if(pc.iceGatheringState==='complete')manda()};setTimeout(manda,2500)})
+      }catch(e){}
+    }
     document.getElementById('cp').onclick=function(){envia('next')};
     document.getElementById('ca').onclick=function(){envia('prev')};
     document.getElementById('ci').onclick=function(){envia('home')};
     var carr=document.createElement('div');carr.id='carr';carr.textContent='Carregando o slide…';document.body.appendChild(carr);
-    function aplica(j){recebeu=true;cn.textContent=j.t;cs.textContent='Conectado';
+    function aplica(j){recebeu=true;cn.textContent=j.t;cs.textContent=viaCanal()?'Conexão direta ✓':'Conectado';
       if(j.n!==atual)mostra(j.n,true);else if(!quadros[j.n].dataset.ok)mostra(j.n,true);
       var q=quadros[j.n];function vai(){var ss=sub(j.n);if(ss){if(ss.etp&&ss.passo){if(ss.etp()!==j.s){ss.vai(0,1);for(var q2=0;q2<j.s;q2++)ss.passo(1)}}else if(ss.atual&&ss.atual()!==j.s)ss.vai(j.s)}setTimeout(function(){carr.style.display='none'},400)}
       if(sub(j.n))vai();else q.addEventListener('load',function(){setTimeout(vai,350)},{once:true})}
-    try{var es=new EventSource(NTFY+'/'+t+'e/sse');es.onmessage=function(e){try{var j=JSON.parse(e.data);if(j.event==='message')aplica(JSON.parse(j.message))}catch(x){}}}catch(x){}
+    try{var es=new EventSource(NTFY+'/'+t+'e/sse');es.onmessage=function(e){try{var j=JSON.parse(e.data);if(j.event==='message'){var o=JSON.parse(j.message);if(o.k==='offer'){recebeu=true;aoOferta(o)}else aplica(o)}}catch(x){}}}catch(x){}
     try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){})}catch(x){}
     var tent=0;(function pede(){if(recebeu)return;if(tent++>=8){cs.textContent='Sem resposta do computador. Deixe o slide aberto na última dobra e escaneie de novo.';return}
       envia('oi').then(function(){if(!recebeu&&tent<8&&cs.textContent.indexOf('Sem ')!==0&&cs.textContent.indexOf('Limite')!==0&&cs.textContent.indexOf('Erro')!==0)cs.textContent='Procurando o computador…'});setTimeout(pede,Math.min(2000+tent*1500,9000))})();
@@ -236,7 +250,7 @@ var NTFY=window.NTFY_BASE||'https://ntfy.sh';
   var ultEst='',ultT=0;
   function enviaEstado(forca){clearTimeout(tstat);tstat=setTimeout(function(){
       var s=JSON.stringify({n:atual,s:sub(atual)?(sub(atual).etp?sub(atual).etp():sub(atual).atual()):0,t:num.textContent});
-      if(!forca&&s===ultEst)return;var agora=Date.now();if(!forca&&agora-ultT<700){enviaEstado(false);return}
+      if(!forca&&s===ultEst)return;if(chAberto()){ultEst=s;try{chH.send(s);return}catch(e){}}var agora=Date.now();if(!forca&&agora-ultT<700){enviaEstado(false);return}
       ultEst=s;ultT=agora;fetch(NTFY+'/'+topico+'e',{method:'POST',body:s}).catch(function(){})},250)}
   (function(){var x0=null,y0=0;function ini(e){var t=e.touches[0];x0=t.clientX;y0=t.clientY}
     function fim(e){if(x0===null)return;var t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)passo(dx<0?1:-1)}
@@ -249,12 +263,25 @@ var NTFY=window.NTFY_BASE||'https://ntfy.sh';
   var vistos={};
   function comando(m){
     if(m==='next')passo(1);else if(m==='prev')passo(-1);else if(m==='home'){window.inicio()}
-    else if(m==='oi'){window.remoto.conectou();enviaEstado(true)}
+    else if(m==='oi'){window.remoto.conectou();enviaEstado(true);ofertar()}
+  }
+  var pcH=null,chH=null,tOf=0,ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+  function chAberto(){return !!chH&&chH.readyState==='open'}
+  function ofertar(){
+    if(chAberto())return;if(Date.now()-tOf<9000)return;tOf=Date.now();
+    try{if(pcH)pcH.close()}catch(e){}
+    try{var pc=pcH=new RTCPeerConnection(ICE),ch=chH=pc.createDataChannel('c');
+      ch.onopen=function(){window.remoto.conectou();enviaEstado(true)};
+      ch.onmessage=function(e){comando(e.data)};
+      pc.createOffer().then(function(o){return pc.setLocalDescription(o)}).then(function(){
+        var feito=false;function manda(){if(feito)return;feito=true;fetch(NTFY+'/'+topico+'e',{method:'POST',body:JSON.stringify({k:'offer',sdp:pc.localDescription.sdp})}).catch(function(){})}
+        pc.onicegatheringstatechange=function(){if(pc.iceGatheringState==='complete')manda()};setTimeout(manda,2500)})
+    }catch(e){}
   }
   function escuta(){try{var es=new EventSource(NTFY+'/'+topico+'/sse');
-    es.onmessage=function(e){try{var j=JSON.parse(e.data);if(j.event!=='message'||vistos[j.id])return;vistos[j.id]=1;if(Date.now()/1000-j.time>20)return;if(j.message!=='oi')window.remoto.conectou();comando(j.message)}catch(x){}}}catch(x){}}
-  window.remoto={ok:false,docs:[],
-    url:function(){var b=location.href.split('#')[0].split('?')[0];if(!/^https?:/.test(b)){try{b=(localStorage.getItem('sd-url')||'').split('#')[0]}catch(e){b=''}}return b?b+'?v=1796574528#r='+topico:''},
+    es.onmessage=function(e){try{var j=JSON.parse(e.data);if(j.event!=='message'||vistos[j.id])return;vistos[j.id]=1;if(Date.now()/1000-j.time>20)return;if(j.message.charAt(0)==='{'){var o=JSON.parse(j.message);if(o.k==='answer'&&pcH)pcH.setRemoteDescription({type:'answer',sdp:o.sdp}).catch(function(){});return}if(j.message!=='oi')window.remoto.conectou();comando(j.message)}catch(x){}}}catch(x){}}
+  window.remoto={ok:false,docs:[],canal:function(){return chAberto()},
+    url:function(){var b=location.href.split('#')[0].split('?')[0];if(!/^https?:/.test(b)){try{b=(localStorage.getItem('sd-url')||'').split('#')[0]}catch(e){b=''}}return b?b+'?v=1796574682#r='+topico:''},
     conectou:function(){this.ok=true;this.docs.forEach(function(d){var s=d.getElementById('st');if(s){s.textContent='Celular conectado ✓';s.className='ok'}})},
     pinta:function(doc){var self=this;if(this.docs.indexOf(doc)<0)this.docs.push(doc);var s=doc.getElementById('st'),qb=doc.getElementById('qb'),lk=doc.getElementById('lk');
       var local=!/^https?:$/.test(location.protocol);lk.hidden=!local;
