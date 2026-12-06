@@ -38,13 +38,16 @@ html,body{height:100%;background:#000;overflow:hidden}
 body.ctl #palco{inset:0 auto auto 0;width:100vw;height:56.25vw;pointer-events:none;border-bottom:1px solid #333}
 #ctl{position:fixed;left:0;right:0;top:56.25vw;bottom:0;z-index:99;background:#000;color:#fff;font-family:Arial,Helvetica,sans-serif;display:flex;flex-direction:column;gap:10px;padding:12px 14px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
 #ctl .top{display:flex;justify-content:space-between;align-items:center;font-weight:700;letter-spacing:.08em;font-size:13px;color:#97999B}
-#ctl .top b{color:#fff;font-size:20px;letter-spacing:.05em}
+#ctl .top b{color:#97999B;font-size:13px;letter-spacing:.05em}
 #ctl .st{font-size:12px;color:#97999B}
 #ctl button{border:0;border-radius:20px;font:800 26px Arial,sans-serif;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #ctl .prox{flex:3;background:#fff;color:#000;font-size:38px}
 #ctl .prox:active{background:#97999B}
 #ctl .ant{flex:1.6;background:#222;color:#fff;border:2px solid #444}
 #ctl .ant:active{background:#555}
+@media (orientation:landscape){body.ctl #palco{width:calc(100vw - 210px);height:calc((100vw - 210px)*.5625);max-height:100vh;border-bottom:0;border-right:1px solid #333}#ctl{left:calc(100vw - 210px);top:0;padding:10px}#ctl button{font-size:20px}#ctl .prox{font-size:26px}}
+#carr{position:fixed;left:0;top:0;width:100vw;height:56.25vw;z-index:50;display:flex;align-items:center;justify-content:center;background:#111;color:#97999B;font:700 14px Arial,sans-serif}
+@media (orientation:landscape){#carr{width:calc(100vw - 210px);height:calc((100vw - 210px)*.5625);max-height:100vh}}
 #ctl .ini{flex:.6;background:#000;color:#97999B;border:2px solid #333;font-size:16px}
 @media(prefers-reduced-motion:reduce){#trilho{transition:none}}
 </style>
@@ -158,6 +161,7 @@ var NTFY=window.NTFY_BASE||'https://ntfy.sh';
   }
   function mostra(n,animar){
     if(n<0||n>=lista.length)return;
+    if(ctl&&!quadros[n].dataset.ok){quadros[n].dataset.ok='1';quadros[n].srcdoc=expande(lista[n])}
     var x=doc(atual)&&doc(atual).querySelector('.gl-zoom.aberto .gl-zoom-x');if(x&&n!==atual)x.click();
     var mudou=n!==atual,antesDe=atual,antigo=sub(atual);atual=n;
     if(mudou){if(antigo&&antigo.saiu)antigo.saiu();var novo=sub(n);if(novo&&novo.entrou)novo.entrou()}
@@ -190,7 +194,7 @@ var NTFY=window.NTFY_BASE||'https://ntfy.sh';
       if(i===atual&&sub(i)&&sub(i).entrou)sub(i).entrou();
       observar();
     });
-    q.style.order=i;q.srcdoc=expande(html);trilho.appendChild(q);return q;
+    q.style.order=i;q.srcdoc=ctl?'':expande(html);trilho.appendChild(q);return q;
   });
   addEventListener('keydown',tecla);
   window.avancar=passo;window.inicio=function(){var t=sub(0);if(t)t.vai(0);mostra(0,true)};
@@ -206,8 +210,11 @@ var NTFY=window.NTFY_BASE||'https://ntfy.sh';
     document.getElementById('cp').onclick=function(){envia('next')};
     document.getElementById('ca').onclick=function(){envia('prev')};
     document.getElementById('ci').onclick=function(){envia('home')};
+    var carr=document.createElement('div');carr.id='carr';carr.textContent='Carregando o slide…';document.body.appendChild(carr);
     function aplica(j){recebeu=true;cn.textContent=j.t;cs.textContent='Conectado ao computador';
-      if(j.n!==atual)mostra(j.n,true);var ss=sub(j.n);if(ss&&ss.atual&&ss.atual()!==j.s)ss.vai(j.s)}
+      if(j.n!==atual)mostra(j.n,true);else if(!quadros[j.n].dataset.ok)mostra(j.n,true);
+      var q=quadros[j.n];function vai(){var ss=sub(j.n);if(ss&&ss.atual&&ss.atual()!==j.s)ss.vai(j.s);setTimeout(function(){carr.style.display='none'},400)}
+      if(sub(j.n))vai();else q.addEventListener('load',function(){setTimeout(vai,350)},{once:true})}
     try{var es=new EventSource(NTFY+'/'+t+'e/sse');es.onmessage=function(e){try{var j=JSON.parse(e.data);if(j.event==='message')aplica(JSON.parse(j.message))}catch(x){}}}catch(x){}
     try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){})}catch(x){}
     var tent=0;(function pede(){if(recebeu||tent++>40)return;envia('oi');setTimeout(pede,2500)})();
