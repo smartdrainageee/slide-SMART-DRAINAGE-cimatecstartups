@@ -209,7 +209,7 @@ var NTFY=window.NTFY_BASE||'https://ntfy.sh';
     var cs=document.getElementById('cs'),cn=document.getElementById('cn'),recebeu=false;
     function envia(x){try{if(navigator.vibrate)navigator.vibrate(25)}catch(e){}
       return fetch(NTFY+'/'+t,{method:'POST',body:x}).then(function(r){
-        if(r.status===429){cs.textContent='Muitos toques seguidos, aguarde 2 s'}
+        if(r.status===429){cs.textContent='Limite do serviço de conexão atingido (erro 429). Espere alguns minutos.'}
         else if(!r.ok){cs.textContent='Erro '+r.status+' ao enviar'}
         else if(recebeu){cs.textContent='Conectado'}
       }).catch(function(){cs.textContent='Sem internet no celular'})}
@@ -223,8 +223,8 @@ var NTFY=window.NTFY_BASE||'https://ntfy.sh';
       if(sub(j.n))vai();else q.addEventListener('load',function(){setTimeout(vai,350)},{once:true})}
     try{var es=new EventSource(NTFY+'/'+t+'e/sse');es.onmessage=function(e){try{var j=JSON.parse(e.data);if(j.event==='message')aplica(JSON.parse(j.message))}catch(x){}}}catch(x){}
     try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){})}catch(x){}
-    var tent=0;(function pede(){if(recebeu)return;if(tent++>=12){cs.textContent='Sem resposta do computador. Deixe o slide aberto na última dobra e escaneie de novo.';return}
-      envia('oi').then(function(){if(!recebeu&&tent<12&&cs.textContent.indexOf('Sem ')!==0)cs.textContent='Procurando o computador…'});setTimeout(pede,Math.min(2000+tent*1500,9000))})();
+    var tent=0;(function pede(){if(recebeu)return;if(tent++>=8){cs.textContent='Sem resposta do computador. Deixe o slide aberto na última dobra e escaneie de novo.';return}
+      envia('oi').then(function(){if(!recebeu&&tent<8&&cs.textContent.indexOf('Sem ')!==0&&cs.textContent.indexOf('Limite')!==0&&cs.textContent.indexOf('Erro')!==0)cs.textContent='Procurando o computador…'});setTimeout(pede,Math.min(2000+tent*1500,9000))})();
     return;
   }
 
@@ -254,7 +254,7 @@ var NTFY=window.NTFY_BASE||'https://ntfy.sh';
   function escuta(){try{var es=new EventSource(NTFY+'/'+topico+'/sse');
     es.onmessage=function(e){try{var j=JSON.parse(e.data);if(j.event!=='message'||vistos[j.id])return;vistos[j.id]=1;if(Date.now()/1000-j.time>20)return;if(j.message!=='oi')window.remoto.conectou();comando(j.message)}catch(x){}}}catch(x){}}
   window.remoto={ok:false,docs:[],
-    url:function(){var b=location.href.split('#')[0].split('?')[0];if(!/^https?:/.test(b)){try{b=(localStorage.getItem('sd-url')||'').split('#')[0]}catch(e){b=''}}return b?b+'?v=1796574093#r='+topico:''},
+    url:function(){var b=location.href.split('#')[0].split('?')[0];if(!/^https?:/.test(b)){try{b=(localStorage.getItem('sd-url')||'').split('#')[0]}catch(e){b=''}}return b?b+'?v=1796574528#r='+topico:''},
     conectou:function(){this.ok=true;this.docs.forEach(function(d){var s=d.getElementById('st');if(s){s.textContent='Celular conectado ✓';s.className='ok'}})},
     pinta:function(doc){var self=this;if(this.docs.indexOf(doc)<0)this.docs.push(doc);var s=doc.getElementById('st'),qb=doc.getElementById('qb'),lk=doc.getElementById('lk');
       var local=!/^https?:$/.test(location.protocol);lk.hidden=!local;
