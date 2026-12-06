@@ -242,7 +242,7 @@ var NTFY=window.NTFY_BASE||'https://ntfy.sh';
   function escuta(){try{var es=new EventSource(NTFY+'/'+topico+'/sse');
     es.onmessage=function(e){try{var j=JSON.parse(e.data);if(j.event!=='message'||vistos[j.id])return;vistos[j.id]=1;if(Date.now()/1000-j.time>20)return;if(j.message!=='oi')window.remoto.conectou();comando(j.message)}catch(x){}}}catch(x){}}
   window.remoto={ok:false,docs:[],
-    url:function(){var b=location.href.split('#')[0];if(!/^https?:/.test(b)){try{b=(localStorage.getItem('sd-url')||'').split('#')[0]}catch(e){b=''}}return b?b+'#r='+topico:''},
+    url:function(){var b=location.href.split('#')[0].split('?')[0];if(!/^https?:/.test(b)){try{b=(localStorage.getItem('sd-url')||'').split('#')[0]}catch(e){b=''}}return b?b+'?v=1796572894#r='+topico:''},
     conectou:function(){this.ok=true;this.docs.forEach(function(d){var s=d.getElementById('st');if(s){s.textContent='Celular conectado ✓';s.className='ok'}})},
     pinta:function(doc){var self=this;if(this.docs.indexOf(doc)<0)this.docs.push(doc);var s=doc.getElementById('st'),qb=doc.getElementById('qb'),lk=doc.getElementById('lk');
       var local=!/^https?:$/.test(location.protocol);lk.hidden=!local;
